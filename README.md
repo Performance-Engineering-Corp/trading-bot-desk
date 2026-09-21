@@ -9,7 +9,7 @@ Repo: https://github.com/Performance-Engineering-Corp/trading-bot-desk
 ## Stack
 
 - Next.js App Router + TypeScript + Tailwind
-- `@vercel/blob` for `bot/latest.json` and `bot/history.json`
+- `@vercel/blob` for `bot/latest.json`, `bot/history.json`, and `bot/invent_scoreboard.json`
 
 ## Routes
 
@@ -19,6 +19,8 @@ Repo: https://github.com/Performance-Engineering-Corp/trading-bot-desk
 | `GET` | `/api/snapshot` | public | Latest sanitized snapshot |
 | `POST` | `/api/snapshot` | `x-bot-ingest-secret` | Ingest snapshot (+ optional closed trades) |
 | `GET` | `/api/history` | public | Merged closed-trade history |
+| `GET` | `/api/invent-scoreboard` | public | Invent / paper-test scoreboard |
+| `POST` | `/api/invent-scoreboard` | `x-bot-ingest-secret` | Ingest invent scoreboard |
 
 ## Sanitize rules (enforced on ingest)
 

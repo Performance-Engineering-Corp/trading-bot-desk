@@ -1,12 +1,24 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ClosedTrade, HistoryPayload, Position, Snapshot, TapeEvent, WinLossStats } from '@/lib/types';
+import type {
+  ClosedTrade,
+  HistoryPayload,
+  InventScoreboard,
+  InventScoreboardRow,
+  Position,
+  Snapshot,
+  TapeEvent,
+  WinLossStats,
+} from '@/lib/types';
 import {
+  EMPTY_INVENT_SCOREBOARD,
   EMPTY_SNAPSHOT,
   EMPTY_STATS,
   historyFingerprint,
+  inventScoreboardFingerprint,
   normalizeHistory,
+  normalizeInventScoreboard,
   normalizeSnapshot,
   snapshotFingerprint,
 } from '@/lib/defaults';
@@ -22,6 +34,40 @@ const TAPE_LIMIT = 60;
 const CRYPTO_COLS = ['Product', 'Entry', 'Mark', 'Size', 'Notional', 'PnL $', 'PnL %', 'SL → TP', 'Opened'] as const;
 const STOCK_COLS = ['Ticker', 'Entry', 'Mark', 'Notional', 'PnL', '%'] as const;
 const CLOSED_COLS = ['Product', 'Entry', 'Exit', 'PnL', '%', 'Reason', 'Closed'] as const;
+const INVENT_COLS = ['Card', 'Book', 'Status', 'Opens', 'Closes', 'n / floor', 'CF $', 'Hit rate', 'Rule', 'Last event'] as const;
+
+type DeskTab = 'live' | 'invent';
+
+function statusBadgeClass(status: string): string {
+  switch (status) {
+    case 'keep':
+      return 'border-desk-green/50 bg-desk-green/15 text-desk-green';
+    case 'kill':
+      return 'border-desk-red/50 bg-desk-red/15 text-desk-red';
+    case 'accruing':
+      return 'border-desk-cyan/50 bg-desk-cyan/15 text-desk-cyan';
+    case 'blocked':
+      return 'border-desk-amber/50 bg-desk-amber/15 text-desk-amber';
+    case 'shadow':
+      return 'border-desk-purple/50 bg-desk-purple/15 text-desk-purple';
+    default:
+      return 'border-desk-border bg-desk-bg3 text-desk-muted';
+  }
+}
+
+function fmtCount(n: number | null | undefined): string {
+  if (n === null || n === undefined || Number.isNaN(n)) return '—';
+  return String(n);
+}
+
+function fmtFloor(n: number | null | undefined, floor: number | null | undefined): string {
+  if (n === null || n === undefined) {
+    if (floor === null || floor === undefined) return '—';
+    return `— / ${floor}`;
+  }
+  if (floor === null || floor === undefined) return String(n);
+  return `${n} / ${floor}`;
+}
 
 function dayLossUsed(realized = 0, unrealized = 0, cap = 3000) {
   const day = realized + unrealized;
@@ -147,15 +193,47 @@ const TapeRow = memo(function TapeRow({ e }: { e: TapeEvent }) {
   );
 });
 
+const InventStatusBadge = memo(function InventStatusBadge({ status }: { status: string }) {
+  return (
+    <span
+      className={`inline-flex rounded-full border px-2 py-0.5 text-[0.68rem] font-bold uppercase tracking-[0.06em] ${statusBadgeClass(status)}`}
+    >
+      {status || '—'}
+    </span>
+  );
+});
+
+const InventRow = memo(function InventRow({ r }: { r: InventScoreboardRow }) {
+  return (
+    <tr className="border-b border-[#1a2432] last:border-0">
+      <td className="px-2 py-2 font-mono font-semibold">{r.source_card}</td>
+      <td className="px-2 py-2 font-mono text-[0.8rem] text-desk-muted">{r.book || '—'}</td>
+      <td className="px-2 py-2">
+        <InventStatusBadge status={String(r.status)} />
+      </td>
+      <td className="px-2 py-2 font-mono">{fmtCount(r.opens)}</td>
+      <td className="px-2 py-2 font-mono">{fmtCount(r.closes)}</td>
+      <td className="px-2 py-2 font-mono text-desk-muted">{fmtFloor(r.n, r.n_floor)}</td>
+      <td className={`px-2 py-2 font-mono ${clsPnL(r.cf_usd)}`}>{fmtMoney(r.cf_usd)}</td>
+      <td className="px-2 py-2 font-mono">{pct(r.hit_rate)}</td>
+      <td className="max-w-[280px] px-2 py-2 text-[0.8rem] text-desk-muted">{r.rule || '—'}</td>
+      <td className="px-2 py-2 font-mono text-desk-muted">{shortDate(r.last_event_at)}</td>
+    </tr>
+  );
+});
+
 export type DeskProps = {
   initialSnapshot?: Snapshot;
   initialHistory?: HistoryPayload;
+  initialInvent?: InventScoreboard;
 };
 
-export function Desk({ initialSnapshot, initialHistory }: DeskProps) {
+export function Desk({ initialSnapshot, initialHistory, initialInvent }: DeskProps) {
+  const [tab, setTab] = useState<DeskTab>('live');
   const [snap, setSnap] = useState<Snapshot>(() => initialSnapshot ?? EMPTY_SNAPSHOT);
   const [historyStats, setHistoryStats] = useState<WinLossStats | null>(() => initialHistory?.stats ?? null);
   const [historyTrades, setHistoryTrades] = useState<ClosedTrade[]>(() => initialHistory?.closed_trades ?? []);
+  const [invent, setInvent] = useState<InventScoreboard>(() => initialInvent ?? EMPTY_INVENT_SCOREBOARD);
   const [tradeQuery, setTradeQuery] = useState('');
   const [err, setErr] = useState<string | null>(() => {
     const e = initialSnapshot?.error;
@@ -166,6 +244,7 @@ export function Desk({ initialSnapshot, initialHistory }: DeskProps) {
   snapRef.current = snap;
   const snapFpRef = useRef(snapshotFingerprint(initialSnapshot ?? EMPTY_SNAPSHOT));
   const histFpRef = useRef(historyFingerprint(initialHistory ?? { closed_trades: [] }));
+  const inventFpRef = useRef(inventScoreboardFingerprint(initialInvent ?? EMPTY_INVENT_SCOREBOARD));
   const pollN = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const inFlight = useRef(false);
@@ -187,7 +266,8 @@ export function Desk({ initialSnapshot, initialHistory }: DeskProps) {
     try {
       const snapReq = fetch('/api/snapshot', { cache: 'no-store', signal: ac.signal });
       const histReq = needHistory ? fetch('/api/history', { cache: 'no-store', signal: ac.signal }) : null;
-      const [sRes, hRes] = await Promise.all([snapReq, histReq]);
+      const inventReq = fetch('/api/invent-scoreboard', { cache: 'no-store', signal: ac.signal });
+      const [sRes, hRes, iRes] = await Promise.all([snapReq, histReq, inventReq]);
 
       if (sRes.ok) {
         const next = normalizeSnapshot(await sRes.json());
@@ -209,6 +289,15 @@ export function Desk({ initialSnapshot, initialHistory }: DeskProps) {
           histFpRef.current = fp;
           setHistoryTrades(h.closed_trades);
           if (h.stats) setHistoryStats(h.stats);
+        }
+      }
+
+      if (iRes.ok) {
+        const board = normalizeInventScoreboard(await iRes.json());
+        const fp = inventScoreboardFingerprint(board);
+        if (fp !== inventFpRef.current) {
+          inventFpRef.current = fp;
+          setInvent(board);
         }
       }
     } catch (e) {
@@ -365,6 +454,38 @@ export function Desk({ initialSnapshot, initialHistory }: DeskProps) {
         </div>
       </header>
 
+      <div className="mb-3.5 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setTab('live')}
+          className={`rounded-full border px-3.5 py-1.5 text-[0.78rem] font-semibold tracking-wide transition ${
+            tab === 'live'
+              ? 'border-desk-cyan bg-desk-cyan/15 text-desk-cyan shadow-glow'
+              : 'border-desk-border bg-desk-bg2 text-desk-muted hover:border-desk-muted hover:text-desk-text'
+          }`}
+        >
+          Live book
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('invent')}
+          className={`rounded-full border px-3.5 py-1.5 text-[0.78rem] font-semibold tracking-wide transition ${
+            tab === 'invent'
+              ? 'border-desk-purple bg-desk-purple/15 text-desk-purple shadow-glow'
+              : 'border-desk-border bg-desk-bg2 text-desk-muted hover:border-desk-muted hover:text-desk-text'
+          }`}
+        >
+          Invent / paper tests
+        </button>
+        {tab === 'invent' ? (
+          <div className="ml-auto font-mono text-[0.78rem] text-desk-muted">
+            Scoreboard {shortDate(invent.updated_at) || '—'}
+          </div>
+        ) : null}
+      </div>
+
+      {tab === 'live' ? (
+      <>
       <div className="desk-card mb-3.5 grid grid-cols-2 gap-3 px-4 py-3 sm:grid-cols-4 md:grid-cols-6">
         <Stat label="Wins" value={String(stats.wins ?? 0)} tone="pos" />
         <Stat label="Losses" value={String(stats.losses ?? 0)} tone="neg" />
@@ -665,6 +786,57 @@ export function Desk({ initialSnapshot, initialHistory }: DeskProps) {
           </div>
         </section>
       </div>
+
+      </>
+      ) : (
+      <div className="space-y-3.5">
+        {invent.error && invent.error !== 'no data yet' ? (
+          <div className="rounded-lg border border-desk-amber/35 bg-desk-amber/10 px-3 py-2 text-[0.82rem] text-desk-amber">
+            {invent.error}
+          </div>
+        ) : null}
+        {!invent.sections.length || invent.sections.every((s) => !s.rows.length) ? (
+          <section className="desk-card p-4">
+            <h2 className="desk-label mb-2">Invent / paper tests</h2>
+            <div className="text-sm text-desk-muted">
+              {invent.error === 'no data yet'
+                ? 'Waiting for first invent scoreboard ingest — POST to /api/invent-scoreboard'
+                : 'No strategies under test yet'}
+            </div>
+          </section>
+        ) : (
+          invent.sections.map((section) => (
+            <section key={section.id} className="desk-card p-4">
+              <h2 className="desk-label mb-3">{section.title}</h2>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-[0.84rem]">
+                  <thead>
+                    <tr>
+                      {INVENT_COLS.map((h) => (
+                        <Th key={h}>{h}</Th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {!section.rows.length ? (
+                      <tr>
+                        <td colSpan={10} className="px-2 py-3 text-desk-muted">
+                          No rows in this section
+                        </td>
+                      </tr>
+                    ) : (
+                      section.rows.map((r, i) => (
+                        <InventRow key={`${section.id}-${r.source_card}-${r.book}-${i}`} r={r} />
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ))
+        )}
+      </div>
+      )}
 
       <footer className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-desk-border bg-desk-bg2 px-4 py-3 text-[0.72rem] text-desk-muted">
         <div>

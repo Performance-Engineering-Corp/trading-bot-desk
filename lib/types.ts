@@ -120,3 +120,32 @@ export type HistoryPayload = {
   stats?: WinLossStats;
   error?: string;
 };
+
+/** Invent / paper-test scoreboard row (strategy under test). */
+export type InventStatus = 'accruing' | 'keep' | 'kill' | 'blocked' | 'shadow';
+
+export type InventScoreboardRow = {
+  source_card: string;
+  book: string;
+  status: InventStatus | string;
+  opens: number | null;
+  closes: number | null;
+  n: number | null;
+  n_floor: number | null;
+  cf_usd: number | null;
+  hit_rate: number | null;
+  rule: string;
+  last_event_at: string | null;
+};
+
+export type InventScoreboardSection = {
+  id: string;
+  title: string;
+  rows: InventScoreboardRow[];
+};
+
+export type InventScoreboard = {
+  updated_at: string;
+  sections: InventScoreboardSection[];
+  error?: string;
+};

@@ -2,6 +2,7 @@ import { get, put } from '@vercel/blob';
 
 export const LATEST_PATH = 'bot/latest.json';
 export const HISTORY_PATH = 'bot/history.json';
+export const INVENT_SCOREBOARD_PATH = 'bot/invent_scoreboard.json';
 
 export async function readJsonBlob<T>(pathname: string, fallback: T): Promise<T> {
   const token = process.env.BLOB_READ_WRITE_TOKEN;
