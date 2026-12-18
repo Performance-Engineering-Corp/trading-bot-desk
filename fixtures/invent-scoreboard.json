@@ -1,0 +1,129 @@
+{
+  "updated_at": "2026-09-21T19:24:21.182948Z",
+  "sections": [
+    {
+      "id": "live_crypto",
+      "title": "Live crypto dials",
+      "rows": [
+        {
+          "source_card": "SDC",
+          "book": "live_crypto",
+          "status": "keep",
+          "opens": null,
+          "closes": null,
+          "n": null,
+          "n_floor": null,
+          "cf_usd": 230,
+          "hit_rate": null,
+          "rule": "Serial SL donor cool 48h (N\u22652)",
+          "last_event_at": "2026-09-21T12:11:00Z"
+        },
+        {
+          "source_card": "PTB",
+          "book": "live_crypto",
+          "status": "keep",
+          "opens": null,
+          "closes": null,
+          "n": null,
+          "n_floor": null,
+          "cf_usd": 210,
+          "hit_rate": null,
+          "rule": "Post-trail cool 12h",
+          "last_event_at": "2026-09-21T12:11:00Z"
+        }
+      ]
+    },
+    {
+      "id": "paper_invent",
+      "title": "Paper invent books",
+      "rows": [
+        {
+          "source_card": "GBD",
+          "book": "alpaca_crypto_paper",
+          "status": "accruing",
+          "opens": 3,
+          "closes": 0,
+          "n": 0,
+          "n_floor": 20,
+          "cf_usd": null,
+          "hit_rate": null,
+          "rule": "Skip entry when signal 15m bar closes red",
+          "last_event_at": "2026-09-21T15:17:20.380401Z",
+          "meta": {
+            "skips": 29,
+            "open_symbols": [
+              "BTC/USD",
+              "ETH/USD",
+              "SOL/USD"
+            ]
+          }
+        },
+        {
+          "source_card": "PBS",
+          "book": "alpaca_stock_invent",
+          "status": "accruing",
+          "opens": 1,
+          "closes": 0,
+          "n": 0,
+          "n_floor": 10,
+          "cf_usd": null,
+          "hit_rate": null,
+          "rule": "Liquid large-cap paper scout (baseline stream)",
+          "last_event_at": "2026-09-17T15:26:40.365596Z"
+        },
+        {
+          "source_card": "SA1",
+          "book": "alpaca_stock_invent",
+          "status": "accruing",
+          "opens": 1,
+          "closes": 0,
+          "n": 0,
+          "n_floor": 10,
+          "cf_usd": null,
+          "hit_rate": null,
+          "rule": "Premarket SA1 paper baseline stream",
+          "last_event_at": "2026-09-18T15:57:45.303313Z"
+        },
+        {
+          "source_card": "MAVEQ",
+          "book": "alpaca_crypto_paper",
+          "status": "blocked",
+          "opens": 0,
+          "closes": 0,
+          "n": 0,
+          "n_floor": 20,
+          "cf_usd": null,
+          "hit_rate": null,
+          "rule": "Pending isolated sleeve standup",
+          "last_event_at": null
+        },
+        {
+          "source_card": "ODA",
+          "book": "alpaca_stock_invent",
+          "status": "blocked",
+          "opens": 0,
+          "closes": 0,
+          "n": 0,
+          "n_floor": 20,
+          "cf_usd": null,
+          "hit_rate": null,
+          "rule": "Oracle disagreement alpha \u2014 pending sleeve",
+          "last_event_at": null
+        },
+        {
+          "source_card": "BFC",
+          "book": "alpaca_stock_invent",
+          "status": "blocked",
+          "opens": 0,
+          "closes": 0,
+          "n": 0,
+          "n_floor": 20,
+          "cf_usd": null,
+          "hit_rate": null,
+          "rule": "Borrow-fee coil \u2014 pending sleeve",
+          "last_event_at": null
+        }
+      ]
+    }
+  ]
+}

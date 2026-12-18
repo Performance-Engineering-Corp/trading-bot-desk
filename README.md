@@ -1,6 +1,6 @@
 # Trading Bot Desk
 
-Public, read-only Next.js trading desk for a live (or paper) bot. Dark neon terminal board with **real trades only** — open positions, closed fills, risk meters, trade tape, and win/loss stats. No Alpha signal picks.
+Read-only Next.js trading desk (behind a login since 2026-12-18) for a live (or paper) bot. Dark neon terminal board with **real trades only** — open positions, closed fills, risk meters, trade tape, and win/loss stats. No Alpha signal picks.
 
 Data is pushed by your bot into **Vercel Blob** via `POST /api/snapshot`. The page server-renders the latest snapshot + history, then the client polls `GET /api/snapshot` (~8s) and `GET /api/history` (less often, and not while the tab is hidden).
 
@@ -9,16 +9,18 @@ Repo: https://github.com/Performance-Engineering-Corp/trading-bot-desk
 ## Stack
 
 - Next.js App Router + TypeScript + Tailwind
-- `@vercel/blob` for `bot/latest.json` and `bot/history.json`
+- `@vercel/blob` for `bot/latest.json`, `bot/history.json`, and `bot/invent_scoreboard.json`
 
 ## Routes
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| `GET` | `/` | public | Desk UI (auto-refresh ~8s) |
-| `GET` | `/api/snapshot` | public | Latest sanitized snapshot |
+| `GET` | `/` | Basic auth | Desk UI (auto-refresh ~8s) |
+| `GET` | `/api/snapshot` | Basic auth | Latest sanitized snapshot |
 | `POST` | `/api/snapshot` | `x-bot-ingest-secret` | Ingest snapshot (+ optional closed trades) |
-| `GET` | `/api/history` | public | Merged closed-trade history |
+| `GET` | `/api/history` | Basic auth | Merged closed-trade history |
+| `GET` | `/api/invent-scoreboard` | Basic auth | Invent / paper-test scoreboard |
+| `POST` | `/api/invent-scoreboard` | `x-bot-ingest-secret` | Ingest invent scoreboard |
 
 ## Sanitize rules (enforced on ingest)
 
@@ -37,6 +39,8 @@ Copy from [`.env.example`](.env.example):
 ```bash
 BLOB_READ_WRITE_TOKEN=   # auto-added when you connect a Blob store
 BOT_INGEST_SECRET=       # shared secret; must match the bot's config
+DESK_USER=               # Basic-auth login for every page and GET API (middleware.ts)
+DESK_PASSWORD=           # long random string; without both, the desk serves 503
 ```
 
 ## Local dev
